@@ -6,6 +6,14 @@ variable "project" {
 variable "notification_channels" {
   type        = any
   description = "List of the actual notification channel configs"
+
+  validation {
+    condition = alltrue([
+      for nc in try(var.notification_channels.webhook, []) :
+      can(regex("^[^{}]*(\\{\\{[a-z0-9-]+/[A-Za-z0-9_-]+\\}\\})?[^{}]*$", nc.url))
+    ])
+    error_message = "A webhook url can contain one secret placeholder, written as {{project-id/secret-name}}."
+  }
 }
 
 variable "default_user_labels" {

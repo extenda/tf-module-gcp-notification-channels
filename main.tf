@@ -1,3 +1,24 @@
+locals {
+  webhook_url_secrets = {
+    for nc in try(var.notification_channels.webhook, []) : nc.url => regex("\\{\\{(?P<project>[^/]+)/(?P<secret>[^}]+)\\}\\}", nc.url)
+    if can(regex("\\{\\{", nc.url))
+  }
+
+  webhook_urls = {
+    for nc in try(var.notification_channels.webhook, []) : nc.url => (
+      contains(keys(local.webhook_url_secrets), nc.url)
+      ? replace(nc.url, regex("\\{\\{.+\\}\\}", nc.url), trimspace(data.google_secret_manager_secret_version_access.webhook_url[nc.url].secret_data))
+      : nc.url
+    )
+  }
+}
+
+data "google_secret_manager_secret_version_access" "webhook_url" {
+  for_each = local.webhook_url_secrets
+  project  = each.value.project
+  secret   = each.value.secret
+}
+
 data "google_secret_manager_secret_version" "slack_token" {
   count   = var.slack_token_secret_project_id != "" && length(try(var.notification_channels.slack, [])) >= 1 ? 1 : 0
   project = var.slack_token_secret_project_id
@@ -103,7 +124,7 @@ resource "google_monitoring_notification_channel" "webhook_tokenauth" {
   )
 
   labels = {
-    url = each.value.url
+    url = local.webhook_urls[each.key]
   }
 }
 
@@ -125,7 +146,7 @@ resource "google_monitoring_notification_channel" "webhook_basicauth" {
   )
 
   labels = {
-    url      = each.value.url
+    url      = local.webhook_urls[each.key]
     username = each.value.username
   }
 
