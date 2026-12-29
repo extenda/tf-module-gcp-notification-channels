@@ -85,9 +85,18 @@ resource "google_monitoring_notification_channel" "pubsub" {
   }
 }
 
+data "google_secret_manager_secret_version_access" "webhook" {
+  for_each = {
+    for nc in try(var.notification_channels.webhook, {}) : "${nc.url}?${nc.secret_url_param}=${nc.secret}" => nc
+    if can(nc.secret)
+  }
+  project = each.value.secret_project
+  secret  = each.value.secret
+}
+
 resource "google_monitoring_notification_channel" "webhook_tokenauth" {
   for_each = {
-    for nc in try(var.notification_channels.webhook, {}) : nc.url => nc
+    for nc in try(var.notification_channels.webhook, {}) : try("${nc.url}?${nc.secret_url_param}=${nc.secret}", nc.url) => nc
     if lookup(nc, "password", null) == null
   }
   type         = "webhook_tokenauth"
@@ -103,7 +112,7 @@ resource "google_monitoring_notification_channel" "webhook_tokenauth" {
   )
 
   labels = {
-    url = each.value.url
+    url = can(each.value.secret) ? "${each.value.url}?${each.value.secret_url_param}=${trimspace(data.google_secret_manager_secret_version_access.webhook[each.key].secret_data)}" : each.value.url
   }
 }
 

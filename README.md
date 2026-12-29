@@ -68,6 +68,9 @@ notification_channels = list({
       force_delete      = optional(boolean) // (false) 
       username          = optional(string)  // () 
       password          = optional(string)  // () 
+      secret_url_param  = optional(string)  // () - Url parameter that gets the secret as its value. Not for webhooks with a password
+      secret            = optional(string)  // () - Name of the GCP secret. Required with secret_url_param
+      secret_project    = optional(string)  // () - Project of the GCP secret. Required with secret_url_param
       fallback_channel  = optional(boolean) // (false) - If true gets added to "fallback_channels_ids" output
     }))
 

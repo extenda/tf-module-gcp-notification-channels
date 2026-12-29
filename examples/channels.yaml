@@ -3,6 +3,11 @@
 webhook:
 - display_name: Webhook
   url: https://example.com/api/v1/webhook/hiimatoken123
+- display_name: Webhook with a secret url parameter # Calls https://example.com/api/v1/webhook?apiKey=<secret>
+  url: https://example.com/api/v1/webhook
+  secret_url_param: apiKey
+  secret: my-webhook-key
+  secret_project: my-project-123
 - display_name: Webhook with basic auth
   url: https://example.com/api/v1/webhook/
   username: pelle_svanslos
