@@ -60,7 +60,7 @@ notification_channels = list({
     }))
 
     webhook = optional(list({
-      url               = string            // () - Can contain one secret placeholder, see "Secrets in webhook URLs"
+      url               = string            // ()
       display_name      = optional(string)  // ()
       enabled           = optional(boolean) // (true)
       description       = optional(string)  // ()
@@ -68,29 +68,14 @@ notification_channels = list({
       force_delete      = optional(boolean) // (false) 
       username          = optional(string)  // () 
       password          = optional(string)  // () 
+      secret_url_param  = optional(string)  // () - Url parameter that gets the secret as its value. Not for webhooks with a password
+      secret            = optional(string)  // () - Name of the GCP secret. Required with secret_url_param
+      secret_project    = optional(string)  // () - Project of the GCP secret. Required with secret_url_param
       fallback_channel  = optional(boolean) // (false) - If true gets added to "fallback_channels_ids" output
     }))
 
   })
 ```
-
-## Secrets in webhook URLs
-
-Do not commit API keys in a webhook `url`. Put the key in Secret Manager and write `{{project-id/secret-name}}` in its place:
-
-```yaml
-webhook:
-- display_name: My webhook
-  url: https://example.com/api/v1/webhook?apiKey={{my-project-123/my-webhook-key}}
-```
-
-- The account that runs Terraform needs `roles/secretmanager.secretAccessor` on the secret.
-- The latest secret version is used. After a rotation, plan and apply again.
-- The key is hidden in the plan, but it is stored in the Terraform state and in the GCP channel.
-
-## Tests
-
-`terraform init && terraform test` (Terraform 1.7 or later). The tests use a mock provider and need no GCP access.
 
 ## Outputs
 

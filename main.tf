@@ -1,24 +1,3 @@
-locals {
-  webhook_url_secrets = {
-    for nc in try(var.notification_channels.webhook, []) : nc.url => regex("\\{\\{(?P<project>[^/]+)/(?P<secret>[^}]+)\\}\\}", nc.url)
-    if can(regex("\\{\\{", nc.url))
-  }
-
-  webhook_urls = {
-    for nc in try(var.notification_channels.webhook, []) : nc.url => (
-      contains(keys(local.webhook_url_secrets), nc.url)
-      ? replace(nc.url, regex("\\{\\{.+\\}\\}", nc.url), trimspace(data.google_secret_manager_secret_version_access.webhook_url[nc.url].secret_data))
-      : nc.url
-    )
-  }
-}
-
-data "google_secret_manager_secret_version_access" "webhook_url" {
-  for_each = local.webhook_url_secrets
-  project  = each.value.project
-  secret   = each.value.secret
-}
-
 data "google_secret_manager_secret_version" "slack_token" {
   count   = var.slack_token_secret_project_id != "" && length(try(var.notification_channels.slack, [])) >= 1 ? 1 : 0
   project = var.slack_token_secret_project_id
@@ -106,9 +85,18 @@ resource "google_monitoring_notification_channel" "pubsub" {
   }
 }
 
+data "google_secret_manager_secret_version_access" "webhook" {
+  for_each = {
+    for nc in try(var.notification_channels.webhook, {}) : "${nc.url}?${nc.secret_url_param}=${nc.secret}" => nc
+    if can(nc.secret)
+  }
+  project = each.value.secret_project
+  secret  = each.value.secret
+}
+
 resource "google_monitoring_notification_channel" "webhook_tokenauth" {
   for_each = {
-    for nc in try(var.notification_channels.webhook, {}) : nc.url => nc
+    for nc in try(var.notification_channels.webhook, {}) : try("${nc.url}?${nc.secret_url_param}=${nc.secret}", nc.url) => nc
     if lookup(nc, "password", null) == null
   }
   type         = "webhook_tokenauth"
@@ -124,7 +112,7 @@ resource "google_monitoring_notification_channel" "webhook_tokenauth" {
   )
 
   labels = {
-    url = local.webhook_urls[each.key]
+    url = can(each.value.secret) ? "${each.value.url}?${each.value.secret_url_param}=${trimspace(data.google_secret_manager_secret_version_access.webhook[each.key].secret_data)}" : each.value.url
   }
 }
 
@@ -146,7 +134,7 @@ resource "google_monitoring_notification_channel" "webhook_basicauth" {
   )
 
   labels = {
-    url      = local.webhook_urls[each.key]
+    url      = each.value.url
     username = each.value.username
   }
 
